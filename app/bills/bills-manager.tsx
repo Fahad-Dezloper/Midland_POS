@@ -96,6 +96,10 @@ export default function BillsManager() {
   const [notice, setNotice] = useState<string | null>(null);
 
   // Filters (all client-side over the already-loaded list).
+  // Dates have a draft (what's in the inputs) and an applied value (what the
+  // list + export actually use); they commit only when "Apply" is clicked.
+  const [fromDraft, setFromDraft] = useState("");
+  const [toDraft, setToDraft] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
@@ -145,10 +149,24 @@ export default function BillsManager() {
 
   const cancelEdit = () => setEdit(null);
 
-  /** Downloads every bill as one CSV via the server export endpoint. */
-  const downloadAll = () => {
+  /**
+   * Downloads the currently filtered bills as one CSV via the server export
+   * endpoint. The applied date range is sent as inclusive epoch-ms bounds
+   * computed in the browser's timezone, so the file matches the on-screen list
+   * exactly (independent of the server's timezone).
+   */
+  const downloadFiltered = () => {
+    const params = new URLSearchParams();
+    if (sourceFilter !== "all") params.set("source", sourceFilter);
+    if (fromDate) {
+      params.set("from", String(new Date(`${fromDate}T00:00:00`).getTime()));
+    }
+    if (toDate) {
+      params.set("to", String(new Date(`${toDate}T23:59:59.999`).getTime()));
+    }
+    const qs = params.toString();
     const anchor = document.createElement("a");
-    anchor.href = "/api/bills/export";
+    anchor.href = qs ? `/api/bills/export?${qs}` : "/api/bills/export";
     anchor.download = "";
     document.body.appendChild(anchor);
     anchor.click();
@@ -264,8 +282,18 @@ export default function BillsManager() {
   const filtersActive =
     sourceFilter !== "all" || fromDate !== "" || toDate !== "";
 
+  // Drafted dates that haven't been applied yet.
+  const datesPending = fromDraft !== fromDate || toDraft !== toDate;
+
+  const applyDates = () => {
+    setFromDate(fromDraft);
+    setToDate(toDraft);
+  };
+
   const clearFilters = () => {
     setSourceFilter("all");
+    setFromDraft("");
+    setToDraft("");
     setFromDate("");
     setToDate("");
   };
@@ -295,11 +323,16 @@ export default function BillsManager() {
           {notice && <span className="text-sm text-neutral-500">{notice}</span>}
           <button
             type="button"
-            onClick={downloadAll}
-            disabled={!bills || bills.length === 0}
+            onClick={downloadFiltered}
+            disabled={!filteredBills || filteredBills.length === 0}
+            title={
+              filtersActive
+                ? "Download the filtered bills as Excel/CSV"
+                : "Download all bills as Excel/CSV"
+            }
             className="rounded-lg border border-accent/40 px-3 py-1.5 text-sm font-medium text-accent transition hover:bg-accent/5 disabled:opacity-40"
           >
-            Download Excel
+            {filtersActive ? "Download Excel (filtered)" : "Download Excel"}
           </button>
           <button
             type="button"
@@ -355,9 +388,12 @@ export default function BillsManager() {
           <input
             id="from-date"
             type="date"
-            value={fromDate}
-            max={toDate || undefined}
-            onChange={(e) => setFromDate(e.target.value)}
+            value={fromDraft}
+            max={toDraft || undefined}
+            onChange={(e) => setFromDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") applyDates();
+            }}
             className="rounded-lg border border-neutral-300 bg-white px-2 py-1 text-sm tnum outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/30"
           />
           <label
@@ -369,11 +405,25 @@ export default function BillsManager() {
           <input
             id="to-date"
             type="date"
-            value={toDate}
-            min={fromDate || undefined}
-            onChange={(e) => setToDate(e.target.value)}
+            value={toDraft}
+            min={fromDraft || undefined}
+            onChange={(e) => setToDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") applyDates();
+            }}
             className="rounded-lg border border-neutral-300 bg-white px-2 py-1 text-sm tnum outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/30"
           />
+          <button
+            type="button"
+            onClick={applyDates}
+            disabled={!datesPending}
+            className="rounded-lg border-2 border-accent bg-accent px-3 py-1 text-sm font-medium text-white transition hover:bg-accent/90 disabled:cursor-default disabled:border-neutral-200 disabled:bg-neutral-200 disabled:text-neutral-400"
+          >
+            Apply
+          </button>
+          {datesPending && (
+            <span className="text-xs text-neutral-400">not applied yet</span>
+          )}
         </div>
 
         {filtersActive && (
