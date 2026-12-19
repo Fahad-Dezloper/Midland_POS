@@ -76,3 +76,52 @@ test("data survives a cache reset (reloads from disk)", async () => {
   assert.equal(map.size, 1);
   assert.equal(map.get("9780143333647")?.name, "Store Book UPDATED");
 });
+
+test("same ISBN never creates a duplicate — it updates in place (dedup is by ISBN, not name)", async () => {
+  const before = await cb.customBooksCount();
+
+  // Re-add the existing book with a DIFFERENT name/price and a hyphenated ISBN
+  // that normalises to the same key. It must update, not append.
+  const updated = await cb.addCustomBook({
+    name: "Totally Different Title",
+    isbn: "978-0-14-333364-7", // normalises to 9780143333647
+    price: "999",
+  });
+  assert.equal(updated.isbn, "9780143333647");
+  assert.equal(await cb.customBooksCount(), before, "count must not grow for a known ISBN");
+
+  const map = await cb.getCustomBooksMap(true);
+  assert.equal(map.get("9780143333647")?.name, "Totally Different Title");
+  assert.equal(map.get("9780143333647")?.pricePaise, 99900);
+
+  // And the persisted file holds exactly one physical row for that ISBN.
+  const parsed = JSON.parse(readFileSync(path.join(dir, "custom-books.json"), "utf8"));
+  const rows = parsed.books.filter((b: { isbn: string }) => b.isbn === "9780143333647");
+  assert.equal(rows.length, 1);
+});
+
+test("two different ISBNs with the SAME name are kept as separate entries", async () => {
+  const before = await cb.customBooksCount();
+  await cb.addCustomBooksBulk([
+    { isbn: "9781111111111", name: "Same Name", pricePaise: 10000, stockQty: 0 },
+    { isbn: "9782222222222", name: "Same Name", pricePaise: 20000, stockQty: 0 },
+  ]);
+  assert.equal(await cb.customBooksCount(), before + 2);
+  const map = await cb.getCustomBooksMap(true);
+  assert.equal(map.get("9781111111111")?.name, "Same Name");
+  assert.equal(map.get("9782222222222")?.name, "Same Name");
+});
+
+test("a bulk upload repeating one ISBN collapses to a single entry (last wins)", async () => {
+  const before = await cb.customBooksCount();
+  const res = await cb.addCustomBooksBulk([
+    { isbn: "9783333333333", name: "First", pricePaise: 10000, stockQty: 0 },
+    { isbn: "978-3-333-33333-3", name: "Second wins", pricePaise: 15000, stockQty: 0 },
+  ]);
+  assert.equal(res.added, 1);
+  assert.equal(res.updated, 1); // second row matched the first's normalised ISBN
+  assert.equal(await cb.customBooksCount(), before + 1);
+  const map = await cb.getCustomBooksMap(true);
+  assert.equal(map.get("9783333333333")?.name, "Second wins");
+  assert.equal(map.get("9783333333333")?.pricePaise, 15000);
+});

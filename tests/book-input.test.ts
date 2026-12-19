@@ -117,3 +117,25 @@ test("normalizeBookList validates a pre-parsed array", () => {
   assert.equal(r.errors.length, 1);
   assert.equal(r.duplicates, 1);
 });
+
+test("parseBookRows dedups by normalised ISBN, not by name", () => {
+  const rows = [
+    ["Name", "ISBN", "Price"],
+    ["Clean Code", "9780143333647", "500"],
+    ["Clean Code (reprint)", "978-0-14-333364-7", "550"], // same ISBN, hyphenated → merge
+    ["Different Book", "9780261102217", "300"], // different ISBN → kept
+    ["Clean Code", "9781111111111", "400"], // SAME NAME, different ISBN → kept
+  ];
+  const r = parseBookRows(rows);
+  assert.equal(r.headerError, undefined);
+  // 3 distinct ISBNs even though two rows share a name and two share an ISBN.
+  assert.equal(r.books.length, 3);
+  assert.equal(r.duplicates, 1);
+  const byIsbn = new Map(r.books.map((b) => [b.isbn, b]));
+  assert.equal(byIsbn.get("9780143333647")?.name, "Clean Code (reprint)"); // last wins
+  assert.equal(byIsbn.get("9780143333647")?.pricePaise, 55000);
+  assert.equal(byIsbn.get("9780261102217")?.name, "Different Book");
+  assert.equal(byIsbn.get("9781111111111")?.name, "Clean Code");
+  // No two books share an ISBN.
+  assert.equal(new Set(r.books.map((b) => b.isbn)).size, r.books.length);
+});
