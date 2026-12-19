@@ -30,6 +30,10 @@
 /data/bills.json.*
 /data/sales_report.csv.*
 
+# uploaded/custom books store (runtime data, not source)
+/data/custom-books.json
+/data/custom-books.json.*
+
 # debug
 npm-debug.log*
 yarn-debug.log*

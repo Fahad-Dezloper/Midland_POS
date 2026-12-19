@@ -18,12 +18,20 @@ export default function BillsPage() {
             View, edit, or delete recorded sales. Edits update the report too.
           </p>
         </div>
-        <Link
-          href="/"
-          className="shrink-0 rounded-xl border border-accent/40 px-3 py-2 text-sm font-medium text-accent transition hover:bg-accent/5"
-        >
-          ← Back to till
-        </Link>
+        <div className="flex shrink-0 gap-2">
+          <Link
+            href="/books"
+            className="rounded-xl border border-accent/40 px-3 py-2 text-sm font-medium text-accent transition hover:bg-accent/5"
+          >
+            Manage books
+          </Link>
+          <Link
+            href="/"
+            className="rounded-xl border border-accent/40 px-3 py-2 text-sm font-medium text-accent transition hover:bg-accent/5"
+          >
+            ← Back to till
+          </Link>
+        </div>
       </header>
 
       <BillsManager />
