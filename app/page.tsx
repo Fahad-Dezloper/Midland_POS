@@ -17,12 +17,20 @@ export default async function Home() {
             Scan a title, set the quantity and discount, then complete the sale.
           </p>
         </div>
-        <Link
-          href="/bills"
-          className="shrink-0 rounded-xl border border-accent/40 px-3 py-2 text-sm font-medium text-accent transition hover:bg-accent/5"
-        >
-          View bills
-        </Link>
+        <div className="flex shrink-0 gap-2">
+          <Link
+            href="/books"
+            className="rounded-xl border border-accent/40 px-3 py-2 text-sm font-medium text-accent transition hover:bg-accent/5"
+          >
+            Manage books
+          </Link>
+          <Link
+            href="/bills"
+            className="rounded-xl border border-accent/40 px-3 py-2 text-sm font-medium text-accent transition hover:bg-accent/5"
+          >
+            View bills
+          </Link>
+        </div>
       </header>
 
       <SaleTerminal catalogSize={size} />
